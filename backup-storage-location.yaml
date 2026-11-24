@@ -1,0 +1,14 @@
+apiVersion: velero.io/v1
+kind: BackupStorageLocation
+metadata:
+  name: default-s3-backup-storage
+  namespace: velero
+spec:
+  provider: aws
+  objectStorage:
+    bucket: company-velero-backups-production
+    prefix: cluster-backups
+  config:
+    region: us-east-1
+    serverSideEncryption: "aws:kms"
+    kmsKeyId: "arn:aws:kms:us-east-1:123456789012:key/your-kms-key-id"

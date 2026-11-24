@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 640" width="100%" height="100%" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <filter id="softShadow" x="-5%" y="-5%" width="110%" height="110%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0f172a" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="640" fill="#ffffff"/>
+
+  <!-- Top Title Bar -->
+  <rect x="40" y="24" width="1120" height="60" rx="8" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1.5" filter="url(#softShadow)"/>
+  <text x="70" y="60" fill="#0f172a" font-size="20" font-weight="700" letter-spacing="0.3">Velero Kubernetes Disaster Recovery &amp; Backup Architecture Blueprint</text>
+  <rect x="850" y="40" width="140" height="26" rx="13" fill="#fef2f2" stroke="#ef4444" stroke-width="1"/>
+  <text x="863" y="58" fill="#b91c1c" font-size="11" font-weight="700">DISASTER RECOVERY</text>
+  <rect x="1000" y="40" width="140" height="26" rx="13" fill="#eff6ff" stroke="#3b82f6" stroke-width="1"/>
+  <text x="1022" y="58" fill="#1d4ed8" font-size="11" font-weight="700">RPO &lt; 1H • RTO &lt; 30M</text>
+
+  <!-- COLUMN 1: Schedules & Application Hooks -->
+  <rect x="40" y="110" width="340" height="490" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#softShadow)"/>
+  <rect x="40" y="110" width="340" height="40" rx="8" fill="#f1f5f9"/>
+  <text x="60" y="136" fill="#0284c7" font-size="13" font-weight="700">1. SCHEDULES &amp; APP HOOKS</text>
+
+  <rect x="60" y="165" width="300" height="95" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="75" y="192" fill="#0f172a" font-size="14" font-weight="600">Automated Backup Schedules</text>
+  <text x="75" y="214" fill="#64748b" font-size="11">Schedule: `0 1 * * *` (Daily 01:00 UTC)</text>
+  <text x="75" y="234" fill="#0284c7" font-size="10" font-weight="600">TTL: 720h (30-day retention policy)</text>
+  <text x="75" y="248" fill="#475569" font-size="10">Filters: Excludes `kube-system` &amp; `velero`</text>
+
+  <rect x="60" y="275" width="300" height="95" rx="6" fill="#f8fafc" stroke="#bfdbfe" stroke-width="1"/>
+  <text x="75" y="302" fill="#1d4ed8" font-size="13" font-weight="600">Pre/Post Quiesce Exec Hooks</text>
+  <text x="75" y="324" fill="#475569" font-size="11">Pre-hook: `SELECT pg_backup_start(...)`</text>
+  <text x="75" y="344" fill="#475569" font-size="11">Post-hook: `SELECT pg_backup_stop()`</text>
+  <text x="75" y="360" fill="#16a34a" font-size="10" font-weight="600">100% Application-Consistent Backups</text>
+
+  <rect x="60" y="385" width="300" height="95" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="75" y="412" fill="#0f172a" font-size="13" font-weight="600">VolumeSnapshotLocation CRD</text>
+  <rect x="75" y="426" width="145" height="24" rx="4" fill="#eff6ff" stroke="#3b82f6" stroke-width="1"/>
+  <text x="85" y="442" fill="#1d4ed8" font-size="10" font-weight="600">CSI / Cloud EBS Provider</text>
+  <text x="75" y="470" fill="#64748b" font-size="11">Point-in-time block storage snapshots</text>
+
+  <rect x="60" y="495" width="300" height="85" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="75" y="522" fill="#0f172a" font-size="13" font-weight="600">Ad-Hoc Snapshots</text>
+  <text x="75" y="545" fill="#475569" font-size="11">• Pre-upgrade snapshots (`backup-on-demand`)</text>
+  <text x="75" y="565" fill="#475569" font-size="11">• Rollback insurance prior to cluster change</text>
+
+  <!-- COLUMN 2: Velero Controller & S3 / KMS Engine -->
+  <rect x="410" y="110" width="370" height="490" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#softShadow)"/>
+  <rect x="410" y="110" width="370" height="40" rx="8" fill="#f1f5f9"/>
+  <text x="430" y="136" fill="#dc2626" font-size="13" font-weight="700">2. CONTROLLER &amp; ENCRYPTED S3</text>
+
+  <rect x="430" y="165" width="330" height="90" rx="6" fill="#f8fafc" stroke="#fca5a5" stroke-width="1"/>
+  <text x="445" y="192" fill="#b91c1c" font-size="13" font-weight="600">Velero Backup Controller</text>
+  <text x="445" y="214" fill="#475569" font-size="11">Queries Kubernetes API server for all resources</text>
+  <text x="445" y="234" fill="#16a34a" font-size="10" font-weight="600">Serializes manifests into compressed tar.gz</text>
+  <text x="445" y="248" fill="#64748b" font-size="10">Streams data directly to object store</text>
+
+  <rect x="430" y="270" width="330" height="105" rx="6" fill="#f8fafc" stroke="#fed7aa" stroke-width="1"/>
+  <text x="445" y="297" fill="#c2410c" font-size="13" font-weight="600">BackupStorageLocation (S3 + KMS)</text>
+  <text x="445" y="320" fill="#15803d" font-size="11" font-weight="600">• Destination: `company-velero-backups-production`</text>
+  <text x="445" y="340" fill="#15803d" font-size="11" font-weight="600">• Envelope Encryption: AWS KMS Key ARN</text>
+  <text x="445" y="360" fill="#475569" font-size="11">• Multi-AZ redundancy with 99.999999999% durability</text>
+
+  <rect x="430" y="390" width="330" height="95" rx="6" fill="#f8fafc" stroke="#fed7aa" stroke-width="1"/>
+  <text x="445" y="417" fill="#c2410c" font-size="13" font-weight="600">Kopia / Restic PV File Deduplication</text>
+  <text x="445" y="440" fill="#15803d" font-size="11" font-weight="600">• Fast block-level incremental snapshotting</text>
+  <text x="445" y="460" fill="#475569" font-size="11">• 60%+ storage savings via global deduplication</text>
+  <text x="445" y="478" fill="#b91c1c" font-size="10" font-weight="600">Supports emptyDir and non-CSI storage drivers</text>
+
+  <rect x="430" y="500" width="330" height="80" rx="6" fill="#f8fafc" stroke="#c7d2fe" stroke-width="1"/>
+  <text x="445" y="527" fill="#4338ca" font-size="13" font-weight="600">Ransomware-Proof Immutability</text>
+  <text x="445" y="549" fill="#475569" font-size="11">• S3 Object Lock (WORM compliance)</text>
+  <text x="445" y="569" fill="#475569" font-size="11">• Strict IAM policies deny DeleteObject actions</text>
+
+  <!-- COLUMN 3: Restore & Cross-Cluster Recovery -->
+  <rect x="810" y="110" width="350" height="490" rx="8" fill="#ffffff" stroke="#e2e8f0" stroke-width="1.5" filter="url(#softShadow)"/>
+  <rect x="810" y="110" width="350" height="40" rx="8" fill="#f1f5f9"/>
+  <text x="830" y="136" fill="#059669" font-size="13" font-weight="700">3. RESTORE &amp; DISASTER RECOVERY</text>
+
+  <rect x="830" y="165" width="310" height="95" rx="6" fill="#f8fafc" stroke="#a7f3d0" stroke-width="1"/>
+  <text x="845" y="192" fill="#065f46" font-size="13" font-weight="600">Namespace Remapping</text>
+  <text x="845" y="214" fill="#475569" font-size="11">• `production -> disaster-recovery-drill`</text>
+  <text x="845" y="234" fill="#059669" font-size="10" font-weight="600">Isolated automated verification drills</text>
+  <text x="845" y="250" fill="#475569" font-size="10">Zero disruption to active production traffic</text>
+
+  <rect x="830" y="275" width="310" height="95" rx="6" fill="#f8fafc" stroke="#bae6fd" stroke-width="1"/>
+  <text x="845" y="302" fill="#0369a1" font-size="13" font-weight="600">Cross-Cluster Migration</text>
+  <text x="845" y="325" fill="#475569" font-size="11">• Multi-region failover (us-east-1 -> us-west-2)</text>
+  <text x="845" y="345" fill="#475569" font-size="11">• Cloud-to-cloud migration (AWS EKS &lt;-> GKE)</text>
+  <text x="845" y="362" fill="#475569" font-size="11">• Complete cluster state reconstruction</text>
+
+  <rect x="830" y="385" width="310" height="95" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="845" y="412" fill="#0f172a" font-size="13" font-weight="600">Existing Resource Update Policy</text>
+  <text x="845" y="435" fill="#475569" font-size="11">• `existingResourcePolicy: Update`</text>
+  <text x="845" y="455" fill="#475569" font-size="11">• Preserves NodePorts and Service IP allocations</text>
+  <text x="845" y="472" fill="#475569" font-size="11">• Overrides drifted specifications safely</text>
+
+  <rect x="830" y="495" width="310" height="85" rx="6" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <text x="845" y="522" fill="#0f172a" font-size="13" font-weight="600">Audit &amp; Compliance Validation</text>
+  <text x="845" y="545" fill="#475569" font-size="11">• Fulfills ISO 27001 &amp; SOC 2 disaster recovery audit</text>
+  <text x="845" y="565" fill="#475569" font-size="11">• Verified RTO &lt; 30 minutes, RPO &lt; 1 hour</text>
+</svg>

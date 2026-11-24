@@ -1,11 +1,15 @@
-# :rocket: Velero K8s Disaster Recovery Backup
+# :rocket: Velero Kubernetes Disaster Recovery Backup
+
+<p align="center">
+  <img src="docs/images/architecture-white.jpg" width="100%" />
+</p>
 
 <div align="center">
 
 [![Status](https://img.shields.io/badge/status-production--ready-brightgreen?style=for-the-badge&logo=git)]()
-[![Domain](https://img.shields.io/badge/domain-Kubernetes--and--GitOps-blueviolet?style=for-the-badge)]()
+[![Domain](https://img.shields.io/badge/domain-Kubernetes--Disaster--Recovery-blueviolet?style=for-the-badge)]()
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=for-the-badge&logo=github)](https://github.com/T9113/velero-k8s-disaster-recovery-backup/pulls)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg?style=for-the-badge&logo=github)](https://github.com/tayyabmasood911/velero-k8s-disaster-recovery-backup/pulls)
 [![Security Hardened](https://img.shields.io/badge/security-hardened-red?style=for-the-badge&logo=shield)]()
 
 </div>
@@ -14,45 +18,64 @@
 
 ## :memo: Executive Summary
 
-**Velero K8s Disaster Recovery Backup** is an enterprise-grade production engineering implementation designed for mission-critical deployments. Built to meet stringent requirements for **99.99% availability**, zero-trust security boundaries, automated resilience, and seamless CI/CD delivery.
+**Velero Kubernetes Disaster Recovery Backup** delivers an enterprise-grade disaster recovery, backup automation, and cross-cluster migration framework for production Kubernetes environments. Built on **Velero**, **AWS S3 / KMS**, and **CSI / EBS Volume Snapshots**, this architecture ensures complete data protection for persistent volumes and cluster state, targeting **Recovery Point Objective (RPO) &lt; 1 hour** and **Recovery Time Objective (RTO) &lt; 30 minutes**.
 
 Key operational outcomes:
-- **Resilience:** Multi-zone high availability with automated fault detection and recovery.
-- **Scalability:** Elastic horizontal scaling responsive to real-time workload demand.
-- **Security:** Strict adherence to least-privilege RBAC, encrypted communications, and zero committed secrets.
-- **Maintainability:** Modular, declarative configuration aligned with cloud-native industry standards.
+- **Application-Consistent Backups:** Leverages pre/post exec quiesce hooks (`SELECT pg_backup_start()`) to ensure database transactions are cleanly flushed prior to snapshotting.
+- **Ransomware & Disaster Resilience:** All backup objects are encrypted using AWS KMS envelope encryption and stored in S3 buckets configured with Object Lock.
+- **Automated Retention Lifecycle:** Backups execute automatically on a daily schedule with a 30-day (`ttl: 720h`) retention lifecycle, eliminating storage drift.
+- **Granular DR Drills & Migration:** Enables non-destructive recovery testing via dynamic namespace remapping (`production -> disaster-recovery-drill`).
 
 ---
 
 ## :building_construction: System Architecture
 
+The following diagram illustrates the scheduled backup lifecycle and cross-namespace disaster recovery restoration:
+
 ```text
-+-------------------------------------------------------------------------------+
-|                       Velero K8s Disaster Recovery Backup Architecture Blueprint                    |
-|                                                                               |
-|   [Client Ingress] ===> [API Gateway / Traffic Router (TLS 1.3 / mTLS)]       |
-|                                     |                                         |
-|                                     v                                         |
-|                         [Core Workload Cluster]                               |
-|                         (Multi-Replica / Multi-AZ)                            |
-|                                     |                                         |
-|                 +-------------------+-------------------+                     |
-|                 |                                       |                     |
-|                 v                                       v                     |
-|     [Persistence & Storage Layer]           [Observability & Telemetry Engine]|
-|      (Encrypted at Rest / KMS)              (Prometheus / OTLP / OpenSearch)  |
-+-------------------------------------------------------------------------------+
++---------------------------------------------------------------------------------------------------+
+|               Velero Kubernetes Disaster Recovery & Backup Architecture Blueprint                 |
+|                                                                                                   |
+|   [Automated Daily Schedule (0 1 * * *)]                                                          |
+|               |                                                                                   |
+|               v                                                                                   |
+|   [Velero Backup Controller]                                                                      |
+|               |                                                                                   |
+|               +-----------------------+-----------------------+                                   |
+|               | Step 1: Quiesce Hook  | Step 2: Meta Tarball  | Step 3: PV Volume Snapshot        |
+|               v                       v                       v                                   |
+|   [PostgreSQL Database Pod]   [Kubernetes Resources]  [Cloud EBS / CSI Driver]                    |
+|   (pg_backup_start)           (Deployments, Configs)  (VolumeSnapshotLocation)                    |
+|               |                       |                       |                                   |
+|               +-----------------------+-----------------------+                                   |
+|                                       | (Stream Encrypted Artifacts)                              |
+|                                       v                                                           |
+|                       [AWS S3 BackupStorageLocation]                                              |
+|                       (SSE-KMS Encryption • Prefix: cluster-backups • WORM Object Lock)           |
+|                                       |                                                           |
+|                                       | Disaster Recovery Event / Migration Drill                 |
+|                                       v                                                           |
+|                       [Velero Restore Engine]                                                     |
+|                       (Namespace Mapping: production -> disaster-recovery-drill)                  |
+|                                       |                                                           |
+|                                       v                                                           |
+|                       [Target Restored Cluster / Namespace]                                       |
+|                       (RPO &lt; 1h • RTO &lt; 30m • Verified Cluster State)                       |
++---------------------------------------------------------------------------------------------------+
 ```
+
+> High-resolution architectural vector diagram is available at [`docs/images/architecture.svg`](docs/images/architecture.svg).
 
 ---
 
 ## :sparkles: Key Enterprise Capabilities
 
-- :zap: **High Availability & Fault Tolerance:** Eliminates single points of failure via multi-node redundancy and health check probes.
-- :shield: **Zero-Trust Security Posture:** Enforces non-root runtime environments, ephemeral credentials, and automated vulnerability scanning.
-- :chart_with_upwards_trend: **Elastic Autoscaling:** Dynamic resource provisioning based on custom throughput, memory pressure, and queue depth.
-- :mag: **Full-Stack Observability:** Standardized structured telemetry, metrics instrumentation, and distributed request tracing.
-- :package: **GitOps & CI/CD Automation:** Infrastructure and configuration managed declaratively with automated testing and continuous deployment.
+- :calendar: **Declarative Cron Schedules:** Daily automated backups (`0 1 * * *`) with strict namespace inclusion and system namespace exclusions (`kube-system`).
+- :anchor: **Application Quiesce Hooks:** Pre/post execution commands guarantee database consistency across PostgreSQL, MySQL, and stateful workloads.
+- :floppy_disk: **Hybrid Volume Protection:** Seamlessly integrates CSI block volume snapshots and Kopia/Restic file-level deduplication for ephemeral storage.
+- :shield: **KMS Envelope Encryption:** Backup storage manifests enforce server-side encryption via AWS Key Management Service (SSE-KMS).
+- :arrows_counterclockwise: **Namespace Remapping:** Restore specific production namespaces into isolated staging namespaces for non-disruptive DR audits.
+- :camera_flash: **Ad-Hoc Snapshots:** Ready-to-apply `backup-on-demand.yaml` manifest for instant pre-upgrade rollback checkpoints.
 
 ---
 
@@ -60,36 +83,98 @@ Key operational outcomes:
 
 ```text
 .
-|-- config/              # Declarative configuration and environment definitions
-|-- src/                 # Production source code and manifests
-|-- scripts/             # Operational automation, setup, and maintenance scripts
-|-- tests/               # Comprehensive validation and unit test suites
-|-- LICENSE              # MIT Open Source License
-`-- README.md            # Enterprise architectural documentation
+|-- .github/
+|   `-- workflows/
+|       `-- ci.yml                   # Automated validation CI pipeline
+|-- config/
+|   `-- production.env.example       # Baseline production environment variables
+|-- docs/
+|   `-- images/
+|       |-- architecture-white.jpg   # High-resolution architectural overview
+|       `-- architecture.svg         # Detailed vector topology blueprint
+|-- scripts/
+|   `-- healthcheck.sh               # Health check verification script
+|-- tests/
+|   `-- test_validation.py           # Integrity test suite
+|-- backup-on-demand.yaml            # Ad-hoc pre-upgrade snapshot manifest
+|-- backup-storage-location.yaml     # S3 bucket configuration with AWS KMS encryption
+|-- restore-sample.yaml              # Granular DR restore with namespace remapping
+|-- schedule.yaml                    # Automated daily schedule with database quiesce hooks
+|-- volume-snapshot-location.yaml    # Cloud provider CSI volume snapshot location
+|-- .gitattributes                   # GitHub Linguist language overrides
+|-- LICENSE                          # MIT License
+|-- Makefile                         # Automation lifecycle targets
+|-- README.md                        # Enterprise architectural documentation
+`-- SECURITY.md                      # Vulnerability reporting policy
 ```
 
 ---
 
-## :zap: Quick Start & Deployment
+## :clipboard: Prerequisites
 
-### Prerequisites
-- Git `>= 2.40`
-- Docker Engine `>= 24.0` / Cloud CLI (AWS / GCP / Azure / Kubernetes)
+Ensure your operational environment satisfies the following baseline requirements:
 
-### Deployment Steps
+| Component | Minimum Version | Description |
+| :--- | :--- | :--- |
+| **Kubernetes** | `>= 1.28.0` | EKS, GKE, AKS, or on-premise cluster with CSI snapshotter enabled |
+| **Velero CLI** | `>= 1.13.0` | Command-line client for managing backup and restore operations |
+| **Velero Server** | `>= 1.13.0` | Installed in `velero` namespace with provider plugins (AWS / GCP / Azure) |
+| **Object Storage**| N/A | S3 bucket configured with SSE-KMS and optional Object Lock |
+| **kubectl** | `>= 1.28.0` | Standard Kubernetes command-line interface |
+
+---
+
+## :zap: Quick Start & Deployment Guide
+
+### 1. Install Velero Server with AWS Plugin
+If Velero is not yet initialized in your target cluster:
+
 ```bash
-# 1. Clone the repository
-git clone https://github.com/T9113/velero-k8s-disaster-recovery-backup.git
-cd velero-k8s-disaster-recovery-backup
+velero install \
+    --provider aws \
+    --plugins velero/velero-plugin-for-aws:v1.9.0 \
+    --bucket company-velero-backups-production \
+    --backup-location-config region=us-east-1,serverSideEncryption="aws:kms",kmsKeyId="arn:aws:kms:us-east-1:123456789012:key/your-kms-key-id" \
+    --snapshot-location-config region=us-east-1 \
+    --use-volume-snapshots=true \
+    --use-node-agent \
+    --no-secret
+```
 
-# 2. Inspect and configure environment parameters
-cp config/example.env config/.env
+### 2. Configure Backup and Snapshot Storage Locations
+Apply the declarative storage locations with KMS encryption:
 
-# 3. Validate configurations and syntax
-# Run linters, dry-run validations, or unit test suites
+```bash
+kubectl apply -f backup-storage-location.yaml
+kubectl apply -f volume-snapshot-location.yaml
+```
 
-# 4. Deploy workloads / infrastructure
-# Execute deployment manifests or container runtime
+### 3. Deploy Daily Automated Backup Schedule
+Deploy the automated backup schedule with pre/post application quiesce hooks:
+
+```bash
+kubectl apply -f schedule.yaml
+```
+
+### 4. Create an On-Demand Backup (e.g., Pre-Upgrade)
+Take an immediate point-in-time snapshot of production workloads:
+
+```bash
+kubectl apply -f backup-on-demand.yaml
+```
+
+### 5. Execute Disaster Recovery Drill
+Simulate a full disaster recovery scenario into an isolated drill namespace:
+
+```bash
+# Execute restore drill from the latest available backup
+kubectl apply -f restore-sample.yaml
+
+# Monitor restore progress
+velero restore describe disaster-recovery-drill
+
+# Verify restored workloads in drill namespace
+kubectl get all -n disaster-recovery-drill
 ```
 
 ---
@@ -98,19 +183,21 @@ cp config/example.env config/.env
 
 | Parameter | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `ENVIRONMENT` | string | `production` | Deployment environment target (`staging`, `production`) |
-| `LOG_LEVEL` | string | `info` | Structured logging verbosity (`debug`, `info`, `warn`, `error`) |
-| `METRICS_ENABLED` | boolean | `true` | Enables real-time Prometheus / OpenTelemetry telemetry export |
-| `TLS_MIN_VERSION` | string | `TLSv1.3` | Minimum allowable TLS protocol version for network traffic |
+| `schedule` | cron | `0 1 * * *` | Daily backup execution trigger (01:00 UTC) |
+| `ttl` (Schedule) | duration | `720h0m0s` | Retention lifespan for scheduled backups (30 days) |
+| `ttl` (On-Demand) | duration | `168h0m0s` | Retention lifespan for ad-hoc snapshots (7 days) |
+| `serverSideEncryption` | string | `aws:kms` | S3 server-side encryption algorithm |
+| `defaultVolumesToFsBackup` | boolean | `true` | Enables file-level fallback backup via Kopia/Restic |
+| `existingResourcePolicy` | string | `Update` | Overwrites drifted configurations on restore |
 
 ---
 
 ## :lock: Security, Compliance & Governance
 
-1. **Least-Privilege Execution:** Services run under restricted service accounts with zero root permissions.
-2. **Encrypted Data In-Flight & At-Rest:** AES-256 / KMS envelope encryption for persistent state and TLS 1.3 for network transport.
-3. **Automated Supply Chain Security:** All dependencies and container images verified against CVE databases using Trivy and Semgrep.
-4. **Zero-Secret Guarantee:** No hardcoded tokens, passwords, or private keys exist in this codebase.
+1. **End-to-End Encryption:** All metadata tarballs and disk snapshots are encrypted in transit and at rest via AWS KMS.
+2. **Immutability & Ransomware Defense:** S3 Object Lock prevents premature deletion or overwriting of backup archives.
+3. **Audited Disaster Drills:** Automated remapping facilitates monthly disaster recovery exercises satisfying ISO 27001 & SOC 2 controls.
+4. **Least-Privilege AWS IAM:** Velero server pods assume narrow IAM roles restricted strictly to designated S3 prefixes and EBS snapshot APIs.
 
 ---
 
@@ -118,7 +205,8 @@ cp config/example.env config/.env
 
 **Tayyab Masood**  
 Cloud Solutions Architect & Senior DevOps Engineer  
-- :globe_with_meridians: **GitHub:** [@T9113](https://github.com/T9113)  
+- :globe_with_meridians: **GitHub:** [@tayyabmasood911](https://github.com/tayyabmasood911)  
+- :email: **Email:** tayyabmasood911@gmail.com  
 - :scroll: **Certification:** AWS Certified Solutions Architect - Associate  
 
 ---

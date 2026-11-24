@@ -1,0 +1,12 @@
+apiVersion: velero.io/v1
+kind: Backup
+metadata:
+  name: pre-upgrade-snapshot
+  namespace: velero
+spec:
+  ttl: 168h0m0s # 7 days retention
+  includedNamespaces:
+  - default
+  - production
+  snapshotVolumes: true
+  storageLocation: default-s3-backup-storage

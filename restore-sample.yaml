@@ -1,8 +1,14 @@
 apiVersion: velero.io/v1
 kind: Restore
 metadata:
-  name: restore-drill-test
+  name: disaster-recovery-drill
   namespace: velero
 spec:
   backupName: daily-cluster-backup-latest
+  includedNamespaces:
+  - production
+  namespaceMapping:
+    production: disaster-recovery-drill
   restorePVs: true
+  preserveNodePorts: true
+  existingResourcePolicy: Update

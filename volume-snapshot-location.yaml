@@ -1,0 +1,9 @@
+apiVersion: velero.io/v1
+kind: VolumeSnapshotLocation
+metadata:
+  name: default-ebs-snapshot-location
+  namespace: velero
+spec:
+  provider: aws
+  config:
+    region: us-east-1

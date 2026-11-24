@@ -6,9 +6,40 @@ metadata:
 spec:
   schedule: "0 1 * * *"
   template:
-    ttl: 720h0m0s
+    ttl: 720h0m0s # 30-day retention
     includedNamespaces:
     - "*"
     excludedNamespaces:
     - kube-system
+    - velero
+    - cert-manager
     snapshotVolumes: true
+    storageLocation: default-s3-backup-storage
+    volumeSnapshotLocations:
+    - default-ebs-snapshot-location
+    defaultVolumesToFsBackup: true
+    hooks:
+      resources:
+      - name: database-quiesce-hook
+        includedNamespaces:
+        - production
+        includedResourceNames:
+        - postgres-master
+        pre:
+          - exec:
+              container: postgres
+              command:
+              - /bin/sh
+              - -c
+              - "psql -U postgres -c 'SELECT pg_backup_start(\"velero_backup\", true);'"
+              onError: Fail
+              timeout: 30s
+        post:
+          - exec:
+              container: postgres
+              command:
+              - /bin/sh
+              - -c
+              - "psql -U postgres -c 'SELECT pg_backup_stop();'"
+              onError: Continue
+              timeout: 30s
