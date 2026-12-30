@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: velero-test
+  labels:
+    app: stateful-demo
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: demo-data-pvc
+  namespace: velero-test
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stateful-demo
+  namespace: velero-test
+  labels:
+    app: stateful-demo
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: stateful-demo
+  template:
+    metadata:
+      labels:
+        app: stateful-demo
+    spec:
+      containers:
+        - name: demo
+          image: busybox:1.36.1
+          command:
+            - sh
+            - -c
+            - "date -u +%Y-%m-%dT%H:%M:%SZ > /data/backup-marker.txt && sleep 3600"
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              cpu: 50m
+              memory: 64Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: demo-data-pvc

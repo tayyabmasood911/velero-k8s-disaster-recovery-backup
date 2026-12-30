@@ -18,7 +18,7 @@
 
 ## :memo: Executive Summary
 
-**Velero Kubernetes Disaster Recovery Backup** delivers an enterprise-grade disaster recovery, backup automation, and cross-cluster migration framework for production Kubernetes environments. Built on **Velero**, **AWS S3 / KMS**, and **CSI / EBS Volume Snapshots**, this architecture ensures complete data protection for persistent volumes and cluster state, targeting **Recovery Point Objective (RPO) &lt; 1 hour** and **Recovery Time Objective (RTO) &lt; 30 minutes**.
+**Velero Kubernetes Disaster Recovery Backup** provides declarative Velero manifests, Helm values, a least-privilege AWS IAM policy template, a sample stateful workload, and a restore verification script for backing up and restoring Kubernetes workloads on AWS S3 / EBS. Actual RPO and RTO depend on your cluster size, schedule frequency, and storage throughput.
 
 Key operational outcomes:
 - **Application-Consistent Backups:** Leverages pre/post exec quiesce hooks (`SELECT pg_backup_start()`) to ensure database transactions are cleanly flushed prior to snapshotting.
@@ -92,14 +92,18 @@ The following diagram illustrates the scheduled backup lifecycle and cross-names
 |   `-- images/
 |       |-- architecture-white.jpg   # High-resolution architectural overview
 |       `-- architecture.svg         # Detailed vector topology blueprint
+|-- examples/
+|   `-- test-app.yaml                # Sample stateful app with PVC for backup/restore drills
 |-- scripts/
-|   `-- healthcheck.sh               # Health check verification script
+|   `-- verify-restore.sh            # Live-cluster restore verification script
 |-- tests/
-|   `-- test_validation.py           # Integrity test suite
+|   `-- test_validation.py           # YAML, JSON, and cross-reference validation suite
 |-- backup-on-demand.yaml            # Ad-hoc pre-upgrade snapshot manifest
 |-- backup-storage-location.yaml     # S3 bucket configuration with AWS KMS encryption
+|-- iam-policy.json                  # Least-privilege AWS IAM policy template for Velero
 |-- restore-sample.yaml              # Granular DR restore with namespace remapping
 |-- schedule.yaml                    # Automated daily schedule with database quiesce hooks
+|-- velero-helm-values.yaml          # Helm values for vmware-tanzu/velero (AWS plugin + IRSA)
 |-- volume-snapshot-location.yaml    # Cloud provider CSI volume snapshot location
 |-- .gitattributes                   # GitHub Linguist language overrides
 |-- LICENSE                          # MIT License
@@ -164,17 +168,21 @@ kubectl apply -f backup-on-demand.yaml
 ```
 
 ### 5. Execute Disaster Recovery Drill
-Simulate a full disaster recovery scenario into an isolated drill namespace:
+You can test backup and restore end-to-end with the included stateful sample app (`examples/test-app.yaml`):
 
 ```bash
-# Execute restore drill from the latest available backup
-kubectl apply -f restore-sample.yaml
+# Deploy the sample stateful app (writes /data/backup-marker.txt to a PVC)
+kubectl apply -f examples/test-app.yaml
 
-# Monitor restore progress
-velero restore describe disaster-recovery-drill
+# Take a backup of the test namespace
+velero backup create test-app-backup --include-namespaces velero-test --wait
 
-# Verify restored workloads in drill namespace
-kubectl get all -n disaster-recovery-drill
+# Restore into a separate namespace and verify data survived
+velero restore create test-app-restore \
+    --from-backup test-app-backup \
+    --namespace-mappings velero-test:disaster-recovery-drill \
+    --wait
+bash scripts/verify-restore.sh disaster-recovery-drill stateful-demo /data/backup-marker.txt
 ```
 
 ---

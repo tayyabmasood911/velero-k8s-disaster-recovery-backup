@@ -1,0 +1,38 @@
+# Helm values for vmware-tanzu/velero using the AWS plugin and IRSA.
+# Replace placeholder bucket, region, KMS key ARN, and IAM role ARN before installing.
+initContainers:
+  - name: velero-plugin-for-aws
+    image: velero/velero-plugin-for-aws:v1.9.2
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+
+configuration:
+  backupStorageLocation:
+    - name: default-s3-backup-storage
+      provider: aws
+      bucket: company-velero-backups-production
+      prefix: cluster-backups
+      config:
+        region: us-east-1
+        serverSideEncryption: "aws:kms"
+        kmsKeyId: "arn:aws:kms:us-east-1:123456789012:key/your-kms-key-id"
+  volumeSnapshotLocation:
+    - name: default-ebs-snapshot-location
+      provider: aws
+      config:
+        region: us-east-1
+  defaultVolumesToFsBackup: true
+
+credentials:
+  useSecret: false
+
+serviceAccount:
+  server:
+    create: true
+    name: velero-server
+    annotations:
+      eks.amazonaws.com/role-arn: "arn:aws:iam::123456789012:role/REPLACE_WITH_VELERO_IRSA_ROLE"
+
+deployNodeAgent: true
+snapshotsEnabled: true
